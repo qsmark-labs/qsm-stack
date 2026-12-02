@@ -1,0 +1,28 @@
+{
+  "version": "2",
+  "linters": {
+    "default": "standard",
+    "enable": [
+      "copyloopvar",
+      "errorlint",
+      "exhaustive",
+      "gosec",
+      "misspell",
+      "nilerr",
+      "nolintlint",
+      "unconvert"
+    ],
+    "settings": {
+      "nolintlint": { "require-explanation": true, "require-specific": true }
+    },
+    "exclusions": {
+      "rules": [
+        { "path": "(^|/)cmd/", "linters": ["gosec"], "text": "G304" },
+        { "path": "_test\\.go$", "linters": ["gosec"], "text": "G204" }
+      ]
+    }
+  },
+  "formatters": {
+    "enable": ["gofmt", "goimports"]
+  }
+}

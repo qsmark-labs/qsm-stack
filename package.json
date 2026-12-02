@@ -1,0 +1,32 @@
+{
+  "name": "qsm-stack",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MPL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qsmark-labs/qsm-stack.git"
+  },
+  "bin": {
+    "qsm-stack": "./dist/qsm-stack"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/generate-profiles-data.ts && bun scripts/generate-rules-data.ts && bun scripts/generate-kit-data.ts && bun build src/cli.ts --compile --outfile dist/qsm-stack",
+    "prove": "bun scripts/prove.ts",
+    "test": "bun test",
+    "lint": "oxlint --deny-warnings && oxfmt --check lib src scripts",
+    "lint:fix": "oxlint --fix && oxfmt lib src scripts",
+    "typecheck": "bun check --no-pretty"
+  },
+  "dependencies": {
+    "@clack/core": "1.6.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "oxfmt": "0.73.0",
+    "oxlint": "1.88.0",
+    "oxlint-tsgolint": "7.0.2004",
+    "typescript": "7.0.2"
+  }
+}

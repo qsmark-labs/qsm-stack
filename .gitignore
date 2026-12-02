@@ -1,0 +1,43 @@
+# Node / Bun
+node_modules/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test output
+*.log
+.test/
+
+.claude/*
+!.claude/rules/
+!.claude/settings.json
+.coverage
+.playwright-mcp/
+
+# Runtime audit log written by check
+*-audit.jsonl
+.ai-guardrails/audit.jsonl
