@@ -59,7 +59,8 @@ const LABELS: Readonly<Partial<Record<Language, string>>> = {
 };
 const PROFILE_REASONS: Readonly<Record<string, string>> = {
   general: "the rules every project keeps",
-  strict: "general, plus checked indexing, declared overrides and exact optional types",
+  strict:
+    "general, plus checked indexing, declared overrides and exact optional types; docs and multi always on",
 };
 const TARGET: TuiQuestion = {
   id: "target",
@@ -133,6 +134,12 @@ export async function checkChoices(
   if (profile === null) {
     return null;
   }
+  const chosen = choice(profile, "--profile", profiles);
+  // strict runs every check: the languages-agnostic ones come with it
+  const checked: readonly Language[] =
+    chosen === "strict"
+      ? LANGUAGES.filter((id) => id === "docs" || id === "multi" || languages.includes(id))
+      : languages;
   const target =
     askTarget && languages.includes("ts")
       ? await one(call, prompt, TARGET, "node")
@@ -144,11 +151,11 @@ export async function checkChoices(
     throw new QsmError("usage", "--target applies to TypeScript; include ts in --languages");
   }
   return {
-    languages,
+    languages: checked,
     gates: {
       hooks: { "pre-commit": ["checks"], "pre-push": ["checks"] },
-      languages: [...languages],
-      profile: choice(profile, "--profile", profiles),
+      languages: [...checked],
+      profile: chosen,
       ...(choice(target, "--target", ["node", "browser"]) === "browser"
         ? { targets: { ts: target } }
         : {}),

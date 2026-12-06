@@ -70,9 +70,8 @@ const list: Handler = () => {
 };
 
 export const languageHandlers = {
-  languages: listLanguages,
   "languages list": listLanguages,
   "languages add": changeLanguage,
   "languages remove": changeLanguage,
-  list,
+  "checkers list": list,
 };

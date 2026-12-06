@@ -18,7 +18,7 @@ function hookBody(point: HookPoint): string {
     `# git runs it once per clone after: git config core.hooksPath ${HOOKS_DIR}`,
     "set -euo pipefail",
     "",
-    `qsm-stack hook ${point}${remote} || exit 1`,
+    `qsm-stack hooks run ${point}${remote} || exit 1`,
     "",
   ].join("\n");
 }

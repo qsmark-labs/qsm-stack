@@ -464,6 +464,8 @@ export interface RunOptions {
   /** defaults to process.argv without the runtime and the script */
   readonly argv?: readonly string[];
   readonly io?: CliIo;
+  /** printed for a lone `--version` */
+  readonly version?: string;
 }
 
 function checkHandlers(
@@ -529,6 +531,9 @@ export async function runCli(
   const argv = options.argv ?? process.argv.slice(2);
   const io = options.io ?? processIo;
   checkHandlers(manifest, bin, handlers);
+  if (options.version !== undefined && argv.length === 1 && argv[0] === "--version") {
+    return emit(ok(undefined, options.version), false, io);
+  }
   const parsed = parseCall(manifest, bin, argv);
   if (!parsed.ok && "help" in parsed) {
     const text =

@@ -78,7 +78,7 @@ test("pre-commit leaves a staged Markdown symlink target untouched", () => {
   symlinkSync(target, join(root, "notes.md"));
   git(root, "add", "notes.md");
 
-  const result = run(root, ["hook", "pre-commit"]);
+  const result = run(root, ["hooks", "run", "pre-commit"]);
 
   expect(result.status).toBe(0);
   expect(readFileSync(target, "utf8")).toBe(content);
@@ -92,7 +92,7 @@ test("pre-commit leaves the index and worktree untouched by an off formatter", (
   writeIn(root, "code.ts", code);
   git(root, "add", "code.ts");
 
-  const result = run(root, ["hook", "pre-commit"]);
+  const result = run(root, ["hooks", "run", "pre-commit"]);
 
   expect(result.status).toBe(0);
   expect(git(root, "show", ":code.ts")).toBe(code);
@@ -141,7 +141,7 @@ test("a new push destination starts from its tip regardless of local tracking re
   commit(root);
   const tip = git(root, "rev-parse", "HEAD");
   const input = `refs/heads/main ${tip} refs/heads/new ${"0".repeat(40)}\n`;
-  const args = ["hook", "pre-push", "origin"];
+  const args = ["hooks", "run", "pre-push", "origin"];
 
   const withoutTracking = run(root, args, input);
   git(root, "update-ref", "refs/remotes/origin/main", base);

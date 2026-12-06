@@ -18,7 +18,7 @@ export const POINT_NAMES: readonly Point[] = ["edit", "pre-commit", "pre-push", 
 export const FROM_COMMIT: readonly Point[] = ["pre-commit", "pre-push", "ci"];
 export const FROM_PUSH: readonly Point[] = ["pre-push", "ci"];
 
-/** How a binary gets onto PATH: command lines `doctor --install` may run in order, each a
+/** How a binary gets onto PATH: command lines `prerequisites install` may run in order, each a
  * user-level installer and never `sudo`; a package the person installs with the system's package
  * manager; or a binary that ships with another. */
 export type Install =

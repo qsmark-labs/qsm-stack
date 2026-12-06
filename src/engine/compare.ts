@@ -574,6 +574,8 @@ interface Evaluation {
   after: KeptSide;
   timeoutMs: number;
   renames: Renames;
+  /** The empty before side is the reference: every finding counts as new. */
+  fromEmpty: boolean;
 }
 
 /** A side and the local copy of each rule pack its checker names. */
@@ -619,6 +621,7 @@ async function evalChecker({
   after,
   timeoutMs,
   renames,
+  fromEmpty,
 }: Evaluation): Promise<CheckerResult> {
   const previousPromise: Promise<Score> =
     before === null || spec.absolute === true
@@ -628,7 +631,13 @@ async function evalChecker({
   if (!("tally" in current && "tally" in previous)) {
     return unscored(spec.name, current, previous, timeoutMs);
   }
-  return compared(spec.name, previous, current, renames, before !== null || spec.absolute === true);
+  return compared(
+    spec.name,
+    previous,
+    current,
+    renames,
+    before !== null || fromEmpty || spec.absolute === true,
+  );
 }
 
 /** Both sides scored: the ratchet's rule over their tallies. */
@@ -717,6 +726,8 @@ export interface CompareOptions {
   /** Under every verdict, list every current occurrence with new ones
    * marked, not only the new ones. */
   allFindings?: boolean;
+  /** Measure against an empty tree: every finding counts as worse. */
+  fromEmpty?: boolean;
   /** Test seam; production fetches from semgrep's registry. */
   fetchPack?: FetchPack;
 }
@@ -953,6 +964,7 @@ interface RunContext {
   /** The checkers the reference gives nothing to measure: it lacks their own config, or what they
    * need to apply. Each is a starting point there, as a tree with no commit is. */
   unreferenced: ReadonlySet<string>;
+  fromEmpty: boolean;
 }
 
 /** Stands for the report directory in a stored key: it is new every run. */
@@ -1113,9 +1125,9 @@ async function verdictFor(
     return { check: spec.name, kind: "skipped", summary };
   }
   const { before, after } = keptSides(spec, sides, narrowed, context);
-  const { renames, timeoutMs } = context;
+  const { renames, timeoutMs, fromEmpty } = context;
   const started = performance.now();
-  const result = await evalChecker({ spec, before, after, timeoutMs, renames });
+  const result = await evalChecker({ spec, before, after, timeoutMs, renames, fromEmpty });
   if (scoredASide(context.uses.get(spec.name))) {
     context.timed.push({ checker: spec.name, ms: performance.now() - started });
   }
@@ -1262,6 +1274,7 @@ export async function compareTrees(
       warnings,
       timed: [],
       unreferenced: unreferenced(selected, root, beforeRef),
+      fromEmpty: options.fromEmpty === true,
     };
     const bySet = new Map<string, ReadonlySet<string>>([
       ["changed", new Set(changed)],

@@ -1,5 +1,5 @@
 // The comments that silence another checker, counted like any finding: the registry's
-// `suppressions` checker runs `qsm-stack suppressions <files>` on both sides of a comparison, so a
+// `suppressions` checker runs `qsm-stack suppressions scan <files>` on both sides of a comparison, so a
 // file's count cannot rise above its reference. There is no allow syntax.
 
 import { readFileSync } from "node:fs";

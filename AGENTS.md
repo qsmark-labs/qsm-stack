@@ -17,8 +17,10 @@ PATH="$PWD/dist:$PATH" qsm-stack check   # this repository against its own check
 ## Setup verbs
 
 - `init` writes checks for the selected languages and profile.
-- `languages` lists and updates the selection. `list` shows the checker registry.
-- `install` and `uninstall` manage the project’s Git hooks.
+- `languages list`, `languages add` and `languages remove` show and update the selection.
+- `checkers list` shows the checker registry.
+- `doctor` reports the missing checker binaries; `prerequisites install` installs them after a yes.
+- `hooks install` and `hooks remove` manage the project’s Git hooks; the hooks call `hooks run`.
 - `create ts` and `create go` make a project in an empty directory with its checks.
 
 ## Layout

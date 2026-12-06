@@ -69,7 +69,7 @@ function proveTypeScript(): void {
   step(dir, ["bun", "install", "--no-env-file", "--prefer-offline"]);
   step(dir, ["bun", "--no-env-file", "run", "build"]);
   step(dir, ["./dist/proof-tool", "nope", "--json"], { exit: 2, line: /"code":"usage","exit":2/ });
-  step(dir, ["qsm-stack", "install"], { line: /core\.hooksPath = \.githooks/ });
+  step(dir, ["qsm-stack", "hooks", "install"], { line: /core\.hooksPath = \.githooks/ });
   firstCommit(dir);
 
   const suppression = ["//", "@ts-ignore"].join(" ");
@@ -93,7 +93,7 @@ function proveTypeScript(): void {
       line: /worse: checks/,
     },
   );
-  step(dir, ["qsm-stack", "uninstall"], { line: /removed \.githooks\/pre-commit/ });
+  step(dir, ["qsm-stack", "hooks", "remove"], { line: /removed \.githooks\/pre-commit/ });
   step(dir, ["qsm-stack", "doctor", "--json"], {
     exit: 4,
     line: /"code":"missing","exit":4/,
@@ -134,7 +134,7 @@ function proveGo(): void {
     line: /created\s+file:\.golangci\.json/,
   });
   step(existing, ["qsm-stack", "languages", "list"], { line: /^go$/m });
-  step(existing, ["qsm-stack", "list", "--json"], {
+  step(existing, ["qsm-stack", "checkers", "list", "--json"], {
     line: /"name":"golangci-lint","language":"go"/,
   });
 }

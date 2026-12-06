@@ -38,7 +38,7 @@ test("init sets up a Go directory without touching its sources or creating git",
   expect(configured).toMatchObject(original);
   expect(configured[".golangci.json"]).toBeDefined();
   expect(JSON.parse(configured[".qsm-stack/gates.json"] ?? "")).toMatchObject({
-    languages: ["go"],
+    languages: ["docs", "multi", "go"],
     profile: "strict",
     hooks: { "pre-commit": ["checks"], "pre-push": ["checks"] },
   });
@@ -137,7 +137,7 @@ test("scripted TUI picks produce the same bytes as flags", () => {
   expect(explicit.status).toBe(0);
   expect(contents(tui)).toEqual(contents(flags));
   expect(JSON.parse(contents(flags)[".qsm-stack/gates.json"] ?? "")).toMatchObject({
-    languages: ["multi", "ts"],
+    languages: ["docs", "multi", "ts"],
   });
 });
 

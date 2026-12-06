@@ -32,7 +32,7 @@ export const multi: LanguageModule<"multi"> = {
       binary: "qsm-stack",
       install: shipsWith("qsm-stack"),
       fileSet: "changed",
-      args: (files) => ["suppressions", ...files],
+      args: (files) => ["suppressions", "scan", ...files],
       count: (stdout, _stderr, exitCode) => countSuppressions(stdout, exitCode),
     },
     {

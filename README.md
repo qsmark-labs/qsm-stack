@@ -37,15 +37,19 @@ installed, `bun run prove` exercises both project stacks and the Git hooks in te
 ```bash
 qsm-stack init                                             # pick languages and profile in a terminal
 qsm-stack init --languages docs,multi,go --profile strict  # set up checks from flags
-qsm-stack languages                                       # show the languages recorded in gates.json
+qsm-stack languages list                                  # show the languages recorded in gates.json
 qsm-stack languages add py
 qsm-stack languages remove py
-qsm-stack list                                            # show the checker registry and install commands
+qsm-stack checkers list                                   # show the checker registry and install commands
 qsm-stack doctor                                          # check whether the selected checker binaries are installed
-qsm-stack doctor --install                                # install the missing ones after a yes; --yes without a terminal
+qsm-stack prerequisites install                           # install the missing ones after a yes; --yes without a terminal
 qsm-stack check                                           # compare the staged content against HEAD
 qsm-stack check --against main                            # compare against another commit
+qsm-stack check --from-empty                              # measure the whole staged tree: every finding is worse
+qsm-stack --version
 ```
+
+`--profile strict` also turns on `docs` and `multi`, so every checker runs.
 
 `init` writes checker configs and `.qsm-stack/gates.json`. A language runs only when it is
 picked, `docs` (Markdown, YAML, TOML) and `multi` (suppressions, complexity and Dockerfiles in
@@ -73,10 +77,11 @@ dependencies keep them in `tools/go.mod`.
 
 ## Manage Git hooks
 
-`qsm-stack install` writes the executable `.githooks/pre-commit` and `.githooks/pre-push` and
+`qsm-stack hooks install` writes the executable `.githooks/pre-commit` and `.githooks/pre-push` and
 sets the local Git `core.hooksPath` to `.githooks`. Commit the hook files with the project so each
-worktree can run its branch's hooks. `qsm-stack uninstall` clears the setting and removes the
-unchanged installed hook files. It names any edited hooks it keeps.
+worktree can run its branch's hooks. The hooks call `qsm-stack hooks run <point>`.
+`qsm-stack hooks remove` clears the setting and removes the unchanged installed hook files. It
+names any edited hooks it keeps.
 
 Every verb takes `--json` and prints one line:
 

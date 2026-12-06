@@ -2,7 +2,6 @@
 
 import { type Handler, optionalString, requiredString } from "../lib/cli-base.ts";
 import { fail, type Outcome, ok } from "../lib/outcome.ts";
-import { optOneOf, required } from "./call.ts";
 import { compareTrees } from "./engine/compare.ts";
 import { findRepoRoot, isStackRepo, readGatesConfig } from "./engine/config.ts";
 import { judge } from "./engine/gate-runner.ts";
@@ -10,8 +9,6 @@ import { holds, recordHold, recordStart, startPoint } from "./engine/session.ts"
 
 /** A stop is held this often per session; after that the regression stands and is said. */
 const MAX_HOLDS = 3;
-
-const ACTIONS = ["start", "stop"] as const;
 
 async function stop(sessionId: string, root: string): Promise<Outcome> {
   const start = startPoint(sessionId, root);
@@ -48,17 +45,21 @@ async function stop(sessionId: string, root: string): Promise<Outcome> {
   return { ...fail("worse", message, { root, start, verdicts, next }), warnings };
 }
 
-const session: Handler = (call) => {
-  const action = required(optOneOf(call, "action", ACTIONS), "action");
-  const sessionId = requiredString(call, "session");
-  const root = findRepoRoot(optionalString(call, "dir") ?? ".");
-  // a directory qsm-stack was never set up in has no gate: the session is left alone
-  if (root === null || !isStackRepo(root)) {
-    return ok({ root, start: null });
-  }
-  return action === "start"
-    ? ok({ root, start: recordStart(sessionId, root) })
-    : stop(sessionId, root);
-};
+function session(action: "start" | "stop"): Handler {
+  return (call) => {
+    const sessionId = requiredString(call, "session");
+    const root = findRepoRoot(optionalString(call, "dir") ?? ".");
+    // a directory qsm-stack was never set up in has no gate: the session is left alone
+    if (root === null || !isStackRepo(root)) {
+      return ok({ root, start: null });
+    }
+    return action === "start"
+      ? ok({ root, start: recordStart(sessionId, root) })
+      : stop(sessionId, root);
+  };
+}
 
-export const sessionHandlers = { session };
+export const sessionHandlers = {
+  "session start": session("start"),
+  "session stop": session("stop"),
+};

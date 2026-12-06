@@ -39,11 +39,11 @@ test("install gates commits and pushes through git", () => {
   expect(run(dir, "git", "remote", "add", "origin", remote).status).toBe(0);
   expect(run(dir, "git", "push", "-q", "origin", "main").status).toBe(0);
 
-  expect(run(dir, STACK, "install").status).toBe(0);
+  expect(run(dir, STACK, "hooks", "install").status).toBe(0);
   expect(statSync(join(dir, ".githooks/pre-commit")).mode & 0o111).not.toBe(0);
   expect(run(dir, "git", "config", "core.hooksPath").stdout).toBe(".githooks\n");
   const pushHook = readFileSync(join(dir, ".githooks/pre-push"), "utf8");
-  expect(pushHook).toContain('qsm-stack hook pre-push "${1:-}" || exit 1');
+  expect(pushHook).toContain('qsm-stack hooks run pre-push "${1:-}" || exit 1');
   const comment = ["//", "@ts-ignore"].join(" ");
   writeIn(dir, "code.ts", `${comment}\nexport const x = 1;\n`);
 
@@ -52,9 +52,9 @@ test("install gates commits and pushes through git", () => {
   expect(blocked.status).toBe(1);
   expect(blocked.stderr).toContain("worse: checks");
   // Commit without the installed hooks to exercise the pre-push gate on the committed tree.
-  expect(run(dir, STACK, "uninstall").status).toBe(0);
+  expect(run(dir, STACK, "hooks", "remove").status).toBe(0);
   expect(commit(dir, "regression").status).toBe(0);
-  expect(run(dir, STACK, "install").status).toBe(0);
+  expect(run(dir, STACK, "hooks", "install").status).toBe(0);
   const pushed = run(dir, "git", "push", "origin", "main");
   expect(pushed.status).toBe(1);
   expect(pushed.stderr).toContain("worse: checks");
@@ -65,14 +65,14 @@ test("install names existing foreign hooks and respects a different hooksPath", 
   const own = "#!/bin/sh\necho mine\n";
   writeIn(dir, ".git/hooks/pre-commit", own);
 
-  const refused = run(dir, STACK, "install");
+  const refused = run(dir, STACK, "hooks", "install");
 
   expect(refused.status).toBe(1);
   expect(refused.stderr).toContain(".git/hooks/pre-commit");
   expect(readFileSync(join(dir, ".git/hooks/pre-commit"), "utf8")).toBe(own);
   expect(run(dir, "git", "config", "--get", "core.hooksPath").status).toBe(1);
   expect(run(dir, "git", "config", "core.hooksPath", "custom-hooks").status).toBe(0);
-  expect(run(dir, STACK, "install").stderr).toContain("custom-hooks");
+  expect(run(dir, STACK, "hooks", "install").stderr).toContain("custom-hooks");
   expect(run(dir, "git", "config", "--get", "core.hooksPath").stdout).toBe("custom-hooks\n");
   expect(existsSync(join(dir, ".githooks"))).toBe(false);
 });
@@ -82,7 +82,7 @@ test("install refuses a .githooks entry it would make git run", () => {
   const own = "#!/bin/sh\necho mine\n";
   writeIn(dir, ".githooks/post-commit", own);
 
-  const refused = run(dir, STACK, "install");
+  const refused = run(dir, STACK, "hooks", "install");
 
   expect(refused.status).toBe(1);
   expect(refused.stderr).toContain(".githooks/post-commit");
@@ -96,7 +96,7 @@ test("install leaves a .githooks README and directory alone: git never runs them
   writeIn(dir, ".githooks/README", "notes\n");
   writeIn(dir, ".githooks/lib/shared.sh", "echo shared\n");
 
-  const installed = run(dir, STACK, "install");
+  const installed = run(dir, STACK, "hooks", "install");
 
   expect(installed.status).toBe(0);
   expect(readdirSync(join(dir, ".githooks")).toSorted()).toEqual([
@@ -114,7 +114,7 @@ test("install preflights both paths before writing any hook", () => {
   writeIn(dir, ".githooks/README", "");
   symlinkSync(join(other, "hook"), join(dir, ".githooks/pre-push"));
 
-  const result = run(dir, STACK, "install");
+  const result = run(dir, STACK, "hooks", "install");
 
   expect(result.status).toBe(2);
   expect(result.stderr).toContain(".githooks/pre-push");
@@ -125,16 +125,16 @@ test("install preflights both paths before writing any hook", () => {
 
 test("uninstall removes only the owned hooks and names an edited one", () => {
   const dir = repo();
-  expect(run(dir, STACK, "install").status).toBe(0);
-  expect(run(dir, STACK, "uninstall").status).toBe(0);
+  expect(run(dir, STACK, "hooks", "install").status).toBe(0);
+  expect(run(dir, STACK, "hooks", "remove").status).toBe(0);
   for (const point of ["pre-commit", "pre-push"]) {
     expect(existsSync(join(dir, ".githooks", point))).toBe(false);
   }
-  expect(run(dir, STACK, "install").status).toBe(0);
+  expect(run(dir, STACK, "hooks", "install").status).toBe(0);
   const edited = "#!/bin/sh\necho edited\n";
   writeIn(dir, ".githooks/pre-push", edited);
 
-  const removed = run(dir, STACK, "uninstall");
+  const removed = run(dir, STACK, "hooks", "remove");
 
   expect(removed.status).toBe(0);
   expect(removed.stdout).toMatch(/kept\s+\.githooks\/pre-push/);
@@ -148,18 +148,18 @@ test("install sets up the target, not a repository the caller's GIT_DIR names", 
   const other = repo();
   const env = { ...process.env, GIT_DIR: join(other, ".git"), GIT_INDEX_FILE: join(other, "x") };
 
-  const installed = spawnSync(STACK, ["install", dir], { encoding: "utf8", env });
+  const installed = spawnSync(STACK, ["hooks", "install", dir], { encoding: "utf8", env });
 
   expect(installed.status).toBe(0);
   expect(run(dir, "git", "config", "core.hooksPath").stdout).toBe(".githooks\n");
   expect(run(other, "git", "config", "--get", "core.hooksPath").status).toBe(1);
-  expect(spawnSync(STACK, ["uninstall", dir], { encoding: "utf8", env }).status).toBe(0);
+  expect(spawnSync(STACK, ["hooks", "remove", dir], { encoding: "utf8", env }).status).toBe(0);
   expect(run(dir, "git", "config", "--get", "core.hooksPath").status).toBe(1);
 });
 
 test("install by absolute path names qsm-stack when it is off PATH", () => {
   const dir = repo();
-  const result = spawnSync(STACK, ["install"], {
+  const result = spawnSync(STACK, ["hooks", "install"], {
     cwd: dir,
     encoding: "utf8",
     env: { ...process.env, PATH: "/usr/bin:/bin" },

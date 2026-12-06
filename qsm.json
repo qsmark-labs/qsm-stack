@@ -42,17 +42,6 @@
           }
         ]
       },
-      "qsm-stack languages": {
-        "description": "List languages recorded in the gates file",
-        "args": [
-          {
-            "name": "dir",
-            "type": "string",
-            "positional": true,
-            "description": "directory to set up (defaults to cwd)"
-          }
-        ]
-      },
       "qsm-stack languages list": {
         "description": "List languages recorded in the gates file",
         "args": [
@@ -111,30 +100,8 @@
           }
         ]
       },
-      "qsm-stack list": {
+      "qsm-stack checkers list": {
         "description": "List checkers, languages, points, extensions and install commands"
-      },
-      "qsm-stack install": {
-        "description": "Install this project's commit and push hooks",
-        "args": [
-          {
-            "name": "dir",
-            "type": "string",
-            "positional": true,
-            "description": "repository path (defaults to cwd)"
-          }
-        ]
-      },
-      "qsm-stack uninstall": {
-        "description": "Remove the unchanged installed hooks and clear their Git setting",
-        "args": [
-          {
-            "name": "dir",
-            "type": "string",
-            "positional": true,
-            "description": "repository path (defaults to cwd)"
-          }
-        ]
       },
       "qsm-stack create": {
         "description": "Create a TypeScript or Go project in an empty directory",
@@ -190,6 +157,11 @@
             "description": "reference commit (defaults to HEAD)"
           },
           {
+            "name": "fromEmpty",
+            "type": "boolean",
+            "description": "measure against an empty tree: every finding in the staged tree counts as worse"
+          },
+          {
             "name": "at",
             "type": "string",
             "choices": ["pre-commit", "pre-push"],
@@ -210,20 +182,48 @@
             "type": "string",
             "positional": true,
             "description": "repository path (defaults to cwd)"
-          },
+          }
+        ]
+      },
+      "qsm-stack prerequisites install": {
+        "description": "Run the install commands of the missing checkers after one yes, then report as doctor does",
+        "args": [
           {
-            "name": "install",
-            "type": "boolean",
-            "description": "run the install commands of the missing checkers after one yes, then report again"
+            "name": "dir",
+            "type": "string",
+            "positional": true,
+            "description": "repository path (defaults to cwd)"
           },
           {
             "name": "yes",
             "type": "boolean",
-            "description": "answer yes for doctor --install, without a terminal"
+            "description": "answer yes without a terminal"
           }
         ]
       },
-      "qsm-stack hook": {
+      "qsm-stack hooks install": {
+        "description": "Install this project's commit and push hooks",
+        "args": [
+          {
+            "name": "dir",
+            "type": "string",
+            "positional": true,
+            "description": "repository path (defaults to cwd)"
+          }
+        ]
+      },
+      "qsm-stack hooks remove": {
+        "description": "Remove the unchanged installed hooks and clear their Git setting",
+        "args": [
+          {
+            "name": "dir",
+            "type": "string",
+            "positional": true,
+            "description": "repository path (defaults to cwd)"
+          }
+        ]
+      },
+      "qsm-stack hooks run": {
         "description": "Run the gates this repository selected for a git hook point (what the installed hooks call)",
         "args": [
           {
@@ -239,16 +239,10 @@
             "type": "string",
             "positional": true,
             "description": "the remote a pre-push hook pushes to (git's first argument to the hook)"
-          },
-          {
-            "name": "url",
-            "type": "string",
-            "positional": true,
-            "description": "the remote's URL, git's second argument to the hook; not read"
           }
         ]
       },
-      "qsm-stack suppressions": {
+      "qsm-stack suppressions scan": {
         "description": "List the comments that silence a checker in the given files, one per line (what the suppressions checker runs)",
         "args": [
           {
@@ -260,17 +254,26 @@
           }
         ]
       },
-      "qsm-stack session": {
-        "description": "Record where a session starts, or compare what is staged against that commit when it stops (exit 3 = worse)",
+      "qsm-stack session start": {
+        "description": "Record HEAD as where a session starts",
         "args": [
           {
-            "name": "action",
+            "name": "dir",
             "type": "string",
             "positional": true,
-            "required": true,
-            "choices": ["start", "stop"],
-            "description": "start records HEAD for the session; stop compares against it"
+            "description": "a path inside the repository (defaults to cwd)"
           },
+          {
+            "name": "session",
+            "type": "string",
+            "required": true,
+            "description": "the session identifier"
+          }
+        ]
+      },
+      "qsm-stack session stop": {
+        "description": "Compare what is staged against the session's start commit (exit 3 = worse)",
+        "args": [
           {
             "name": "dir",
             "type": "string",

@@ -1,4 +1,4 @@
-// The git-hook gates: what `qsm-stack hook <name>` runs for one enforcement point.
+// The git-hook gates: what `qsm-stack hooks run <name>` runs for one enforcement point.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -418,7 +418,7 @@ function pushInputs(
 /** The failure for a pre-push call that carries no remote name. */
 function noRemote(gate: string): GateOutcome {
   return fail(gate, "the pre-push hook did not say which remote it pushes to", [
-    "Check that .githooks/pre-push passes Git’s remote name to qsm-stack hook pre-push.",
+    "Check that .githooks/pre-push passes Git’s remote name to qsm-stack hooks run pre-push.",
   ]);
 }
 

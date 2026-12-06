@@ -15,4 +15,4 @@ const uninstall: Handler = (call) => {
   return ok({ hooks }, hooks.join("\n"));
 };
 
-export const hookHandlers = { install, uninstall };
+export const hookHandlers = { "hooks install": install, "hooks remove": uninstall };

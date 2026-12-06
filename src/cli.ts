@@ -16,6 +16,7 @@ import { fail, messageOf, type Outcome, ok, onPath } from "../lib/outcome.ts";
 import { QsmError } from "../lib/qsm-error.ts";
 import { parseManifest } from "../lib/qsm-manifest.ts";
 import { reapOrphaned, reapOwned } from "../lib/reap.ts";
+import packageJson from "../package.json" with { type: "json" };
 import manifestJson from "../qsm.json" with { type: "json" };
 import { dirOf, err, optOneOf, required, requireRepo } from "./call.ts";
 import {
@@ -105,8 +106,12 @@ const check: Handler = async (call) => {
   }
   const config = readGatesConfig(root);
   const named = optionalString(call, "against");
-  const against = named ?? "HEAD";
-  const beforeRef = resolveRef(root, against);
+  const fromEmpty = flagArg(call, "fromEmpty");
+  if (fromEmpty && named !== undefined) {
+    throw new QsmError("usage", "--from-empty and --against name two references; pass one");
+  }
+  const against = fromEmpty ? "the empty tree" : (named ?? "HEAD");
+  const beforeRef = fromEmpty ? null : resolveRef(root, against);
   if (beforeRef === null && named !== undefined) {
     throw new QsmError("usage", `unknown commit '${against}'`);
   }
@@ -120,9 +125,10 @@ const check: Handler = async (call) => {
       ...(config.off === undefined ? {} : { off: config.off }),
       allFindings: flagArg(call, "allFindings"),
       given: stringList(call, "path"),
+      fromEmpty,
     },
   );
-  if (beforeRef === null) {
+  if (beforeRef === null && !fromEmpty) {
     err("[qsm-stack] no previous commit: the tree is new. Starting point:");
   }
   printRunLines(sets, warnings, store);
@@ -137,7 +143,8 @@ const check: Handler = async (call) => {
   };
   // a checker that could not reach the network is a warning of the run, in both modes
   const offline = verdicts.filter((v) => v.kind === "offline").map((v) => v.summary);
-  return { ...judged(verdicts, beforeRef !== null, data), warnings: [...warnings, ...offline] };
+  const hasReference = beforeRef !== null || fromEmpty;
+  return { ...judged(verdicts, hasReference, data), warnings: [...warnings, ...offline] };
 };
 
 const describeCheckRow = (row: DoctorRow): string =>
@@ -190,7 +197,7 @@ async function runSteps(steps: readonly string[]): Promise<void> {
         result.stderr.trim() ||
         (result.error === undefined ? `exit ${String(result.status)}` : messageOf(result.error));
       throw new QsmError("failed", `${step} failed: ${why}`, {
-        next: "fix what the command names and run qsm-stack doctor --install again",
+        next: "fix what the command names and run qsm-stack prerequisites install again",
       });
     }
   }
@@ -214,7 +221,7 @@ async function installMissing(call: Call, root: string, config: GatesConfig): Pr
   if (!yes && (call.noInput || !process.stdin.isTTY)) {
     throw new QsmError(
       "usage",
-      "doctor --install runs commands only after a yes: pass --yes, or run it in a terminal",
+      "prerequisites install runs commands only after a yes: pass --yes, or run it in a terminal",
     );
   }
   const missing = needed(root, config)
@@ -230,20 +237,14 @@ async function installMissing(call: Call, root: string, config: GatesConfig): Pr
   }
   if (!confirmed(yes, steps)) {
     throw new QsmError("failed", "cancelled: nothing was installed", {
-      next: "run qsm-stack doctor --install again and answer yes",
+      next: "run qsm-stack prerequisites install again and answer yes",
     });
   }
   await runSteps(steps);
 }
 
-const doctor: Handler = async (call) => {
-  const root = requireRepo(dirOf(call));
-  const config = readGatesConfig(root);
-  if (flagArg(call, "install")) {
-    await installMissing(call, root, config);
-  } else if (flagArg(call, "yes")) {
-    throw new QsmError("usage", "--yes answers doctor --install; pass both");
-  }
+/** The doctor table: every binary the project needs, present or with its install line. */
+function report(root: string, config: GatesConfig): Outcome {
   const rows = needed(root, config).map(({ row }) => row);
   const text = rows.map(describeCheckRow).join("\n");
   const warnings = slowCheckers(root);
@@ -253,6 +254,18 @@ const doctor: Handler = async (call) => {
   }
   const next = `install: ${[...new Set(absent.map((row) => row.install))].join("; ")}`;
   return { ...fail("missing", text, { checks: rows, next }), warnings };
+}
+
+const doctor: Handler = (call) => {
+  const root = requireRepo(dirOf(call));
+  return report(root, readGatesConfig(root));
+};
+
+const prerequisitesInstall: Handler = async (call) => {
+  const root = requireRepo(dirOf(call));
+  const config = readGatesConfig(root);
+  await installMissing(call, root, config);
+  return report(root, config);
 };
 
 function reportGateOutcomes(name: HookPoint, outcomes: readonly GateOutcome[]): void {
@@ -316,8 +329,9 @@ const handlers = {
   ...sessionHandlers,
   check,
   doctor,
-  hook,
-  suppressions,
+  "prerequisites install": prerequisitesInstall,
+  "hooks run": hook,
+  "suppressions scan": suppressions,
 };
 
 /** One run around a handler: first what a killed run left is removed, then the handler works in
@@ -339,5 +353,5 @@ if (import.meta.main) {
   const runs = Object.fromEntries(
     Object.entries(handlers).map(([verb, handler]) => [verb, asRun(handler)]),
   );
-  process.exit(await runCli(manifest, "qsm-stack", runs));
+  process.exit(await runCli(manifest, "qsm-stack", runs, { version: packageJson.version }));
 }

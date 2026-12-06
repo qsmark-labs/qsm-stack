@@ -1,4 +1,4 @@
-// doctor --install as a person meets it: a repository with recorded languages, a PATH that holds
+// prerequisites install as a person meets it: a repository with recorded languages, a PATH that holds
 // only what the test puts there, and installers that are doubles writing what they were asked.
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -52,7 +52,7 @@ function uv({ bin, log }: { bin: string; log: string }): void {
 }
 
 function doctor(repo: string, bin: string, ...args: string[]) {
-  return spawnSync(process.execPath, [cli, "doctor", ...args, "--json"], {
+  return spawnSync(process.execPath, [cli, "prerequisites", "install", ...args, "--json"], {
     cwd: repo,
     encoding: "utf8",
     env: { ...process.env, PATH: bin, HOME: join(dirname(repo), "home") },
@@ -69,11 +69,11 @@ function cwds(log: string): string[] {
   return logged(`${log}.cwd`);
 }
 
-test("doctor --install --yes runs uv for a missing ruff, and the table after shows it present", () => {
+test("prerequisites install --yes runs uv for a missing ruff, and the table after shows it present", () => {
   const setup = repository(["py"]);
   uv(setup);
 
-  const result = doctor(setup.repo, setup.bin, "--install", "--yes");
+  const result = doctor(setup.repo, setup.bin, "--yes");
 
   expect(logged(setup.log)).toContain("uv tool install ruff");
   // a step runs in the home directory: a file of the project cannot steer a global install
@@ -86,11 +86,11 @@ test("doctor --install --yes runs uv for a missing ruff, and the table after sho
   expect(checks?.find((row) => row.check === "ruff")?.present).toBe(true);
 });
 
-test("doctor --install without a terminal and without --yes is usage naming --yes, and runs nothing", () => {
+test("prerequisites install without a terminal and without --yes is usage naming --yes, and runs nothing", () => {
   const setup = repository(["py"]);
   uv(setup);
 
-  const result = doctor(setup.repo, setup.bin, "--install");
+  const result = doctor(setup.repo, setup.bin);
 
   expect(result.status).toBe(2);
   expect(JSON.parse(result.stdout)).toMatchObject({ code: "usage" });
@@ -103,7 +103,7 @@ test("a system package is only named, and a failed step ends the run with its st
   uv(setup);
   double(setup.bin, "curl", setup.log, 'echo "curl: (6) Could not resolve host" >&2\nexit 6');
 
-  const result = doctor(setup.repo, setup.bin, "--install", "--yes");
+  const result = doctor(setup.repo, setup.bin, "--yes");
 
   expect(result.stderr).toContain("your package manager: shellcheck");
   expect(result.status).toBe(1);
@@ -115,11 +115,11 @@ test("a system package is only named, and a failed step ends the run with its st
   expect(ran[0]).toStartWith("curl -fsSL https://github.com/shellspec/shellmetrics/");
 });
 
-test("doctor --install leaves a checker the project turned off alone", () => {
+test("prerequisites install leaves a checker the project turned off alone", () => {
   const setup = repository(["py"], ["vulture"]);
   uv(setup);
 
-  const result = doctor(setup.repo, setup.bin, "--install", "--yes");
+  const result = doctor(setup.repo, setup.bin, "--yes");
 
   expect(result.stderr).not.toContain("failed");
   expect(logged(setup.log)).toContain("uv tool install pyright");
@@ -129,7 +129,7 @@ test("doctor --install leaves a checker the project turned off alone", () => {
 test("a missing bun is only named: `bun upgrade` cannot run without bun, and it would stop the steps after it", () => {
   const setup = repository(["ts"], ["oxlint", "oxfmt", "knip", "depcruise", "jscpd", "semgrep-ts"]);
 
-  const result = doctor(setup.repo, setup.bin, "--install", "--yes");
+  const result = doctor(setup.repo, setup.bin, "--yes");
 
   expect(result.stderr).toContain("your package manager: bun");
   expect(logged(setup.log)).toEqual([]);

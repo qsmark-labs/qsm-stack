@@ -3,9 +3,9 @@
 ## Purpose
 
 qsm-stack sets up and runs checks for the languages a project chooses. `init` writes checker
-configs and a gate selection, `languages` updates that selection, and `list` and `doctor` show
+configs and a gate selection, `languages add` and `languages remove` update that selection, and `checkers list` and `doctor` show
 the checkers and their availability. `create` starts a TypeScript or Go project with its checks.
-`install` and `uninstall` manage the project’s Git hooks. The project owns every file qsm-stack
+`hooks install` and `hooks remove` manage the project’s Git hooks. The project owns every file qsm-stack
 writes, and qsm-stack measures changes through the project’s checkers.
 
 A tool, in this specification, is a project with a `qsm.json` at its root. "The binary" is the
@@ -221,7 +221,13 @@ be captured and compared.
 by default, `--against <commit>` otherwise), and the shipped side, the index. An unstaged change and
 an untracked file are measured nowhere. A checker passes only when the shipped side has no more
 findings than the reference, in total, per file, and per finding (identified by what its checker
-names it by, the rule or the message, never by its line).
+names it by, the rule or the message, never by its line). `--from-empty` SHALL take an empty tree
+as the reference, so every finding on the shipped side is worse.
+
+#### Scenario: From empty, any finding is worse
+
+- **WHEN** `check --from-empty` runs and the index holds one finding of a selected checker
+- **THEN** `check` SHALL exit 3 and name that finding
 
 #### Scenario: A new finding is worse
 
@@ -306,7 +312,7 @@ absent.
 
 ### Requirement: The git hooks run the gates
 
-`qsm-stack hook <pre-commit|pre-push>` SHALL run the comparison at that point: the index against
+`qsm-stack hooks run <pre-commit|pre-push>` SHALL run the comparison at that point: the index against
 `HEAD` at a commit, and at a push the tip of each pushed ref against what the remote holds for
 it. Before the check at a commit it SHALL apply enabled checkers' safe fixes to staged files that
 carry no unstaged change. Only regular files under the repository root are eligible. Fixers SHALL
@@ -553,7 +559,7 @@ its own SHALL do it by this table, and by no other rule:
 #### Scenario: A worse push blocks through git
 
 - **WHEN** the pre-push gate ends `worse`
-- **THEN** `qsm-stack hook pre-push` SHALL exit 3, the installed hook line SHALL end `|| exit 1`
+- **THEN** `qsm-stack hooks run pre-push` SHALL exit 3, the installed hook line SHALL end `|| exit 1`
   because git reads only whether a hook exited 0, git SHALL refuse the push, and stderr SHALL
   name the gate
 
@@ -610,14 +616,16 @@ only what the flags did not give: when the flags carry every choice, nothing is 
 `qsm-stack init [dir]` SHALL take the languages to check and the profile from `--languages`,
 `--profile` and, for TypeScript, `--target`, or ask them in a terminal with the detected languages
 recommended. It SHALL write the picked languages' configs and `.qsm-stack/gates.json`, and nothing
-else: no project file, no kit, no git hook, no `.git`. A second run SHALL change nothing.
+else: no project file, no kit, no git hook, no `.git`. A second run SHALL change nothing. The
+`strict` profile SHALL add `docs` and `multi` to the picked languages, so every checker runs.
 
 #### Scenario: The agent door writes the configs and the gates
 
 - **WHEN** `init --languages go --profile strict` runs in a directory holding a `go.mod` and `.go`
   files
-- **THEN** it SHALL write `.golangci.json` and `.qsm-stack/gates.json` naming `go` and `strict`,
-  and no `.go` file, `go.mod`, `go.sum`, `.git` or `.githooks` SHALL be created or changed
+- **THEN** it SHALL write `.golangci.json`, the `docs` and `multi` configs, and
+  `.qsm-stack/gates.json` naming `docs`, `go`, `multi` and `strict`, and no `.go` file, `go.mod`,
+  `go.sum`, `.git` or `.githooks` SHALL be created or changed
 
 #### Scenario: Checking TypeScript in a Go repository writes no kit
 
@@ -663,8 +671,8 @@ file only when the person picked `replace` for it in the terminal or passed `--r
 
 ### Requirement: Languages are added and removed by name
 
-`qsm-stack languages` SHALL list the languages `.qsm-stack/gates.json` records (the default
-action). `languages add <name>` SHALL record the language and write its configs, as `init` does for
+`qsm-stack languages list` SHALL list the languages `.qsm-stack/gates.json` records.
+`languages add <name>` SHALL record the language and write its configs, as `init` does for
 it; `languages remove <name>` SHALL take it out of the record and leave its configs on disk. Both
 SHALL end `usage` in a directory with no `.qsm-stack/gates.json`, naming `init`.
 
@@ -697,52 +705,52 @@ nothing, when gates.json records no profile; they never pick a profile themselve
 
 ### Requirement: Install and uninstall handle the git hooks
 
-`qsm-stack install` SHALL write `.githooks/pre-commit` and `.githooks/pre-push`, executable, and
+`qsm-stack hooks install` SHALL write `.githooks/pre-commit` and `.githooks/pre-push`, executable, and
 set `core.hooksPath` to `.githooks`. It SHALL refuse, naming each and leaving it as it was, a hook
 in git's own hooks directory that qsm-stack did not write, or a `core.hooksPath` that points
-elsewhere. `qsm-stack uninstall` SHALL remove the hook files whose bytes are still those `install`
+elsewhere. `qsm-stack hooks remove` SHALL remove the hook files whose bytes are still those `hooks install`
 wrote, and unset `core.hooksPath`.
 
 #### Scenario: The installed hook gates the commit
 
-- **WHEN** `install` runs in a repository set up by `init` and a commit then stages a change with a
+- **WHEN** `hooks install` runs in a repository set up by `init` and a commit then stages a change with a
   new finding
 - **THEN** `.githooks/pre-commit` SHALL be executable, `git config core.hooksPath` SHALL say
   `.githooks`, and `git commit` SHALL exit 1
 
 #### Scenario: A hook git already runs is named and kept
 
-- **WHEN** `.git/hooks/pre-commit` holds a hook of the project's own and `install` runs
+- **WHEN** `.git/hooks/pre-commit` holds a hook of the project's own and `hooks install` runs
 - **THEN** it SHALL fail naming `.git/hooks/pre-commit`, the hook's bytes SHALL stay, and
   `core.hooksPath` SHALL stay unset
 
 #### Scenario: Uninstall takes back what install wrote
 
-- **WHEN** `uninstall` runs after `install`
+- **WHEN** `hooks remove` runs after `hooks install`
 - **THEN** `.githooks/pre-commit` and `.githooks/pre-push` SHALL be gone, `core.hooksPath` SHALL
   be unset, and a hook the person edited since SHALL be kept and named
 
 ### Requirement: Install activates no hook it did not write
 
-Setting `core.hooksPath` makes git run every hook in `.githooks/`, so `install` SHALL refuse,
+Setting `core.hooksPath` makes git run every hook in `.githooks/`, so `hooks install` SHALL refuse,
 naming each and writing nothing, while `.githooks/` holds an entry named after a git hook (the
 names of githooks(5)) other than the two files it writes; one of those two with the bytes
-`install` writes is no conflict, and neither is a README or a directory, which git never runs.
+`hooks install` writes is no conflict, and neither is a README or a directory, which git never runs.
 
 #### Scenario: A hook of the project's own in .githooks is named and kept
 
-- **WHEN** `.githooks/post-commit` holds a hook of the project's own and `install` runs
+- **WHEN** `.githooks/post-commit` holds a hook of the project's own and `hooks install` runs
 - **THEN** it SHALL fail naming `.githooks/post-commit`, `.githooks/` SHALL hold only that file
   with its bytes, and `core.hooksPath` SHALL stay unset
 
 #### Scenario: A README and a directory in .githooks are no conflict
 
-- **WHEN** `.githooks/` holds a `README` and a directory `lib`, and `install` runs
+- **WHEN** `.githooks/` holds a `README` and a directory `lib`, and `hooks install` runs
 - **THEN** it SHALL exit 0 and both entries SHALL stay
 
 ### Requirement: List shows the checker registry
 
-`qsm-stack list` SHALL print one row per checker of the registry: its name, language, points,
+`qsm-stack checkers list` SHALL print one row per checker of the registry: its name, language, points,
 extensions and install line, and with `--json` the same rows in `data.checkers`.
 
 #### Scenario: The Go checkers are listed
@@ -834,19 +842,19 @@ line naming each removal. Any other entry, including a live create's stage and a
 ### Requirement: Setup names a qsm-stack it cannot find on PATH
 
 The hooks and the checks call `qsm-stack` by that name, so when none is on `PATH` what `init`,
-`create` and `install` print SHALL say so.
+`create` and `hooks install` print SHALL say so.
 
 #### Scenario: A qsm-stack off PATH is named
 
-- **WHEN** `install` runs by an absolute path and no `qsm-stack` is on `PATH`
+- **WHEN** `hooks install` runs by an absolute path and no `qsm-stack` is on `PATH`
 - **THEN** it SHALL print a `note` line that names `qsm-stack` and `PATH`
 
 ### Requirement: Setup acts on the target directory alone
 
-Every git command of `init`, `languages`, `install`, `uninstall` and `create` SHALL run as `git -C
+Every git command of `init`, `languages`, `hooks install`, `hooks remove` and `create` SHALL run as `git -C
 <target>` with `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_COMMON_DIR` and the other
 variables that name a repository removed from its environment, so a repository the caller's
-environment names is never read or written. `hook` and `check` keep those variables, because git
+environment names is never read or written. `hooks run` and `check` keep those variables, because git
 sets them for a hook on purpose.
 
 #### Scenario: A GIT_DIR of another repository is not followed
@@ -862,7 +870,7 @@ sets them for a hook on purpose.
 
 ### Requirement: Setup writes a file only where a regular file or nothing stands
 
-Where `init`, `languages add` or `install` would write a file and a directory, a symlink or any
+Where `init`, `languages add` or `hooks install` would write a file and a directory, a symlink or any
 entry that is no regular file stands, or a symlink or a file stands at a directory above it, the
 verb SHALL end `usage` naming the path, before anything is written.
 
@@ -994,9 +1002,9 @@ a checker in `off` turns its fixer off too.
   staged
 - **THEN** the pre-commit hook SHALL leave the file's bytes as they were
 
-### Requirement: Doctor installs the missing checkers after a yes
+### Requirement: Prerequisites install installs the missing checkers after a yes
 
-`doctor --install` SHALL run the install command of each missing checker of the recorded
+`prerequisites install` SHALL run the install command of each missing checker of the recorded
 languages that is not in `off`, in order, after the person says yes in a terminal or passes
 `--yes`, and SHALL never run `sudo` or a system package manager: a checker the system installs is
 printed with its package name. A failed command SHALL end `failed` with its stderr, and no later
@@ -1005,33 +1013,33 @@ steers a global install.
 
 #### Scenario: A missing checker is installed
 
-- **WHEN** `ruff` is missing in a repository that records `py`, and `doctor --install --yes` runs
+- **WHEN** `ruff` is missing in a repository that records `py`, and `prerequisites install --yes` runs
   with a `uv` on `PATH`
 - **THEN** `uv tool install ruff` SHALL run, and the doctor table printed after SHALL show `ruff`
   present
 
 #### Scenario: A step runs in the home directory
 
-- **WHEN** `doctor --install --yes` runs a step in a repository that holds a `.npmrc`
+- **WHEN** `prerequisites install --yes` runs a step in a repository that holds a `.npmrc`
 - **THEN** the step's working directory SHALL be the user's home directory, not the repository
 
 #### Scenario: A checker turned off is not installed
 
 - **WHEN** `vulture` is missing, `.qsm-stack/gates.json` holds `"off": ["vulture"]`, and
-  `doctor --install --yes` runs
+  `prerequisites install --yes` runs
 - **THEN** `uv tool install vulture` SHALL not run
 
 #### Scenario: A missing bun is named, not installed by a command
 
-- **WHEN** `bun` is missing and `doctor --install --yes` runs for a TypeScript repository
+- **WHEN** `bun` is missing and `prerequisites install --yes` runs for a TypeScript repository
 - **THEN** it SHALL print `your package manager: bun` and run no command for it
 
 #### Scenario: Without a yes nothing runs
 
-- **WHEN** `doctor --install` runs without a terminal and without `--yes`
+- **WHEN** `prerequisites install` runs without a terminal and without `--yes`
 - **THEN** it SHALL end `usage` naming `--yes`, and run no command
 
 #### Scenario: A system package is only named
 
-- **WHEN** `shellcheck` is missing and `doctor --install --yes` runs
+- **WHEN** `shellcheck` is missing and `prerequisites install --yes` runs
 - **THEN** it SHALL print `your package manager: shellcheck` and run nothing for it

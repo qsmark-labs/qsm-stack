@@ -18,7 +18,7 @@ test("adding Python makes a staged Python regression worse, and removing it keep
   expect(run(dir, "git", "init", "-q").status).toBe(0);
   expect(stack(dir, "init", "--languages", "ts", "--profile", "general").status).toBe(0);
   expect(stack(dir, "languages", "add", "py").status).toBe(0);
-  expect(JSON.parse(stack(dir, "languages", "--json").stdout)).toMatchObject({
+  expect(JSON.parse(stack(dir, "languages", "list", "--json").stdout)).toMatchObject({
     data: { languages: ["ts", "py"] },
   });
   const gates = join(dir, ".qsm-stack/gates.json");
@@ -70,7 +70,7 @@ test("language changes require init; the registry can be listed anywhere", () =>
   }
   expect(existsSync(join(dir, ".qsm-stack"))).toBe(false);
 
-  const result = stack(dir, "list", "--json");
+  const result = stack(dir, "checkers", "list", "--json");
   expect(result.status).toBe(0);
   const envelope: unknown = JSON.parse(result.stdout);
   const checkers = arrayOf(recordOf(recordOf(envelope)?.data)?.checkers) ?? [];
