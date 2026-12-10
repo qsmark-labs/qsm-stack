@@ -163,21 +163,22 @@ function gateTools(config: GatesConfig): { check: string; binary: string; instal
   ];
 }
 
-type Needed = { row: DoctorRow; install: Install; off: boolean };
+type Needed = { row: DoctorRow; install: Install };
 
-/** Every binary the recorded languages and gates need, each with its doctor row, and whether the
- * project turned its checker `off`. */
+/** Every binary the recorded languages and gates need, each with its doctor row; a checker the
+ * project turned `off` needs nothing. */
 function needed(root: string, config: GatesConfig): Needed[] {
-  const specs = REGISTRY.filter((spec) => languageEnabled(spec.language, config.languages));
+  const specs = REGISTRY.filter(
+    (spec) =>
+      languageEnabled(spec.language, config.languages) && config.off?.includes(spec.name) !== true,
+  );
   const gates = gateTools(config).map((tool) => ({
     row: { ...tool, present: onPath(tool.binary), install: describeInstall(tool.install) },
     install: tool.install,
-    off: false,
   }));
   const checkers = specs.map((spec) => ({
     row: doctorRow(root, spec),
     install: spec.install,
-    off: config.off?.includes(spec.name) === true,
   }));
   return [...gates, ...checkers];
 }
@@ -225,7 +226,7 @@ async function installMissing(call: Call, root: string, config: GatesConfig): Pr
     );
   }
   const missing = needed(root, config)
-    .filter(({ row, off }) => !row.present && !off)
+    .filter(({ row }) => !row.present)
     .map(({ install }) => install);
   const named = missing.flatMap((one) => ("run" in one ? [] : [describeInstall(one)]));
   for (const line of new Set(named)) {

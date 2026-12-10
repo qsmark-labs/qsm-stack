@@ -124,6 +124,8 @@ test("prerequisites install leaves a checker the project turned off alone", () =
   expect(result.stderr).not.toContain("failed");
   expect(logged(setup.log)).toContain("uv tool install pyright");
   expect(logged(setup.log)).not.toContain("uv tool install vulture");
+  expect(result.stdout).toContain("pyright");
+  expect(result.stdout).not.toContain("vulture");
 });
 
 test("a missing bun is only named: `bun upgrade` cannot run without bun, and it would stop the steps after it", () => {
